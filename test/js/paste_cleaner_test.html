@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>paste_cleaner.js tests</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; }
+    .pass { color: #1b5e20; }
+    .fail { color: #b71c1c; font-weight: bold; }
+    pre { background: #f5f5f5; padding: 6px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<h1>paste_cleaner.js</h1>
+<p id="summary">Running...</p>
+<div id="results"></div>
+
+<script src="../../lib/assets/paste_cleaner.js"></script>
+<script>
+  // Open this file in a browser (file:// works). Results are also exposed on
+  // window.__pasteCleanerTestResults for automation.
+  var WORD_HEAD = '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+    'xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+    '<head><meta name=ProgId content=Word.Document><meta name=Generator content="Microsoft Word 15">' +
+    '<!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:AllowPNG/></o:OfficeDocumentSettings></xml><![endif]-->' +
+    '<style><!-- p.MsoNormal {margin:0in; font-size:11.0pt; font-family:"Calibri",sans-serif;} --></style></head>' +
+    '<body lang=EN-US style=\'tab-interval:.5in\'><!--StartFragment-->';
+  var WORD_TAIL = '<!--EndFragment--></body></html>';
+  function word(body) { return WORD_HEAD + body + WORD_TAIL; }
+  function ph(text) {
+    return '<span class="note-formula-placeholder" data-formula-placeholder="true" contenteditable="false" ' +
+      'style="background-color: #fff3cd; color: #9a3412; border: 1px dashed #d97706; border-radius: 3px; padding: 0 4px; white-space: nowrap;">' +
+      (text || '[latex]') + '</span>';
+  }
+  function imgPh(text) {
+    return '<span class="note-image-placeholder" data-image-placeholder="true" contenteditable="false" ' +
+      'style="background-color: #e0f2fe; color: #075985; border: 1px dashed #0284c7; border-radius: 3px; padding: 0 4px; white-space: nowrap;">' +
+      (text || '[img]') + '</span>';
+  }
+  var WMF_GIF = 'data:image/wmf;base64,R0lGODlhHwAYAHcAMSH+GlNvZnR3YXJlOiBNaWNyb3NvZnQgT2ZmaWNlACH5BAEAAAAALAIABQAaAA8AhQAAAB0AHQ==';
+
+  var cases = [
+    {
+      name: 'Word bold run becomes <b> without styles',
+      input: word('<p class=MsoNormal><b><span lang=EN-US style=\'font-size:14.0pt;font-family:"Arial",sans-serif;color:red\'>Bold text</span></b><span lang=EN-US style=\'font-size:14.0pt\'> normal<o:p></o:p></span></p>'),
+      expected: '<b>Bold text</b> normal'
+    },
+    {
+      name: 'Word italic, underline and strike map to editor tags',
+      input: word('<p class=MsoNormal><i style=\'mso-bidi-font-style:normal\'><span lang=EN-US>Italic</span></i><span lang=EN-US> </span><u><span lang=EN-US>Under</span></u><span lang=EN-US> </span><s><span lang=EN-US>Strike</span></s><o:p></o:p></p>'),
+      expected: '<i>Italic</i> <u>Under</u> <strike>Strike</strike>'
+    },
+    {
+      name: 'mso-bidi-font-weight:normal does not cancel bold',
+      input: word('<p class=MsoNormal><b style=\'mso-bidi-font-weight:normal\'><span>Still bold</span></b></p>'),
+      expected: '<b>Still bold</b>'
+    },
+    {
+      name: 'Split Word runs are merged into one tag',
+      input: word('<p class=MsoNormal><b><span>Hel</span></b><b><span>lo</span></b></p>'),
+      expected: '<b>Hello</b>'
+    },
+    {
+      name: 'Multiple paragraphs keep structure, empty Word line becomes <p><br></p>',
+      input: word('<p class=MsoNormal><span>First</span></p>\r\n<p class=MsoNormal><o:p>&nbsp;</o:p></p>\r\n<p class=MsoNormal align=center style=\'text-align:center\'><span>Centered</span></p>'),
+      expected: '<p>First</p><p><br></p><p style="text-align: center;">Centered</p>'
+    },
+    {
+      name: 'Word heading becomes <p>, keeping its <b> run, justify dropped (user sample)',
+      input: word('<h1 style=\'text-align:justify;mso-outline-level:1\'><b><span style=\'font-size:12.0pt\'>PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN.</span></b><span style=\'font-size:12.0pt;font-weight:normal\'> Mỗi câu hỏi thí sinh chỉ chọn một phương án.</span></h1><p class=MsoNormal>Câu 1</p>'),
+      expected: '<p><b>PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN.</b> Mỗi câu hỏi thí sinh chỉ chọn một phương án.</p><p>Câu 1</p>'
+    },
+    {
+      name: 'Word bullet list becomes <ul><li>',
+      input: word(
+        '<p class=MsoListParagraphCxSpFirst style=\'text-indent:-.25in;mso-list:l0 level1 lfo1\'><![if !supportLists]><span style=\'font-family:Symbol\'><span style=\'mso-list:Ignore\'>·<span style=\'font:7.0pt "Times New Roman"\'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span>One</span></p>' +
+        '<p class=MsoListParagraphCxSpMiddle style=\'margin-left:1.0in;text-indent:-.25in;mso-list:l0 level2 lfo1\'><![if !supportLists]><span style=\'font-family:"Courier New"\'><span style=\'mso-list:Ignore\'>o<span style=\'font:7.0pt "Times New Roman"\'>&nbsp;&nbsp; </span></span></span><![endif]><span>Nested</span></p>' +
+        '<p class=MsoListParagraphCxSpLast style=\'text-indent:-.25in;mso-list:l0 level1 lfo1\'><![if !supportLists]><span style=\'font-family:Symbol\'><span style=\'mso-list:Ignore\'>·<span>&nbsp;&nbsp; </span></span></span><![endif]><b><span>Two</span></b></p>'),
+      expected: '<ul><li>One<ul><li>Nested</li></ul></li><li><b>Two</b></li></ul>'
+    },
+    {
+      name: 'Word numbered list becomes <ol>',
+      input: word(
+        '<p class=MsoListParagraphCxSpFirst style=\'mso-list:l1 level1 lfo2\'><![if !supportLists]><span><span style=\'mso-list:Ignore\'>1.<span>&nbsp;&nbsp; </span></span></span><![endif]><span>First</span></p>' +
+        '<p class=MsoListParagraphCxSpLast style=\'mso-list:l1 level1 lfo2\'><![if !supportLists]><span><span style=\'mso-list:Ignore\'>2.<span>&nbsp;&nbsp; </span></span></span><![endif]><span>Second</span></p>'),
+      expected: '<ol><li>First</li><li>Second</li></ol>'
+    },
+    {
+      name: 'Bullet list directly followed by a numbered list stays two lists',
+      input: word(
+        '<p class=MsoListParagraph style=\'mso-list:l0 level1 lfo1\'><![if !supportLists]><span><span style=\'mso-list:Ignore\'>·<span>&nbsp; </span></span></span><![endif]><span>Dot</span></p>' +
+        '<p class=MsoListParagraph style=\'mso-list:l1 level1 lfo2\'><![if !supportLists]><span><span style=\'mso-list:Ignore\'>1.<span>&nbsp; </span></span></span><![endif]><span>Num</span></p>'),
+      expected: '<ul><li>Dot</li></ul><ol><li>Num</li></ol>'
+    },
+    {
+      name: 'Word table gets editor table class and loses Office styling',
+      input: word('<table class=MsoTableGrid border=1 cellspacing=0 cellpadding=0 style=\'border-collapse:collapse;mso-yfti-tbllook:1184\'><tr><td width=312 valign=top style=\'border:solid windowtext 1.0pt\'><p class=MsoNormal><b><span>H</span></b></p></td><td colspan=2><p class=MsoNormal><span>V</span></p></td></tr></table>'),
+      expected: '<table class="table table-bordered"><tbody><tr><td><p><b>H</b></p></td><td colspan="2"><p>V</p></td></tr></tbody></table>'
+    },
+    {
+      name: 'Local Word picture becomes one [img] placeholder (VML copy dropped)',
+      input: word('<p class=MsoNormal><!--[if gte vml 1]><v:shape id="Picture_1" style=\'width:100pt\'><v:imagedata src="file:///C:/x.png"/></v:shape><![endif]--><![if !vml]><img width=133 src="file:///C:/Users/x/AppData/Local/Temp/msohtmlclip1/01/clip_image002.png" v:shapes="Picture_1"><![endif]><span>After</span></p>'),
+      expected: imgPh() + 'After'
+    },
+    {
+      name: 'WMF data images become [img] placeholders (user sample)',
+      input: word('<p class=MsoNormal style=\'text-align:justify\'><b>Câu 1 </b>Cho cấp số cộng <img src="' + WMF_GIF + '">&nbsp;với <img src="' + WMF_GIF + '">&nbsp;bằng</p>'),
+      expected: '<b>Câu 1 </b>Cho cấp số cộng ' + imgPh() + '&nbsp;với ' + imgPh() + '&nbsp;bằng'
+    },
+    {
+      name: 'EMF data image and .wmz file become [img] placeholders',
+      input: word('<p class=MsoNormal><img src="data:image/x-emf;base64,AQAAAA=="> <img src="https://example.com/clip_image001.wmz"></p>'),
+      expected: imgPh() + ' ' + imgPh()
+    },
+    {
+      name: 'Equation OLE object with local file image becomes placeholder',
+      input: word('<p class=MsoNormal>x = <!--[if gte vml 1]><v:shape id="_x0000_i1025" type="#_x0000_t75" style=\'width:30pt\' o:ole=""><v:imagedata src="file:///C:/Temp/clip_image001.png" o:title=""/></v:shape><![endif]--><![if !vml]><img width=40 height=20 src="file:///C:/Temp/clip_image002.png" v:shapes="_x0000_i1025"><![endif]><!--[if gte mso 9]><xml><o:OLEObject Type="Embed" ProgID="Equation.DSMT4" ShapeID="_x0000_i1025" DrawAspect="Content" ObjectID="_1"></o:OLEObject></xml><![endif]--> end</p>'),
+      expected: 'x = ' + ph() + ' end'
+    },
+    {
+      name: 'Native Word (OMML) equation becomes placeholder, fallback dropped',
+      input: word('<p class=MsoNormal>a <!--[if gte msEquation 12]><m:oMath><i><span style=\'font-family:"Cambria Math"\'><m:r>x</m:r></span></i></m:oMath><![endif]--><![if !msEquation]><span style=\'font-family:"Cambria Math"\'>x</span><![endif]> b</p>'),
+      expected: 'a ' + ph() + ' b'
+    },
+    {
+      name: 'Placeholder texts are configurable',
+      check: function () {
+        var api = HtmlEditorPasteCleaner;
+        var before = [api.formulaPlaceholder, api.imagePlaceholder];
+        api.formulaPlaceholder = 'Nhập công thức';
+        api.imagePlaceholder = 'Tải lại ảnh';
+        try {
+          var formula = api.clean(word('<p class=MsoNormal>a <!--[if gte msEquation 12]><m:oMath>x</m:oMath><![endif]--></p>'));
+          var image = api.clean(word('<p class=MsoNormal><img src="' + WMF_GIF + '"></p>'));
+          return formula === 'a ' + ph('Nhập công thức') && image === imgPh('Tải lại ảnh');
+        } finally {
+          api.formulaPlaceholder = before[0];
+          api.imagePlaceholder = before[1];
+        }
+      }
+    },
+    {
+      name: 'Base64 data images of any type become [img] placeholders',
+      input: word('<p class=MsoNormal><img src="data:image/png;base64,iVBORw0KGgo=" alt="pic"> <img src="data:image/jpeg;base64,/9j/4AAQ"></p>'),
+      expected: imgPh() + ' ' + imgPh()
+    },
+    {
+      name: 'Web-hosted pictures are kept',
+      input: word('<p class=MsoNormal><img src="https://example.com/a.png" alt="pic"></p>'),
+      expected: '<img src="https://example.com/a.png" alt="pic">'
+    },
+    {
+      name: 'Links keep safe href only',
+      input: word('<p class=MsoNormal><a href="https://example.com" style=\'color:blue\'><span>site</span></a> <a href="javascript:alert(1)">bad</a> <a name="_GoBack"></a></p>'),
+      expected: '<a href="https://example.com">site</a> bad'
+    },
+    {
+      name: 'Google Docs span styles map to tags and wrapper <b> is ignored',
+      input: '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-abc"><p dir="ltr" style="line-height:1.38;margin-top:0pt;"><span style="font-size:11pt;font-family:Arial;color:#000000;font-weight:700;">Bold</span><span style="font-size:11pt;font-weight:400;font-style:italic;"> ital</span><span style="text-decoration:underline;-webkit-text-decoration-skip:none;"> under</span></p><p dir="ltr"><span style="font-weight:400;">Second</span></p></b>',
+      expected: '<p><b>Bold</b><i> ital</i><u> under</u></p><p>Second</p>'
+    },
+    {
+      name: 'Bold + italic in one span becomes nested tags',
+      input: '<b id="docs-internal-guid-x" style="font-weight:normal"><span style="font-weight:700;font-style:italic">Both</span></b>',
+      expected: '<b><i>Both</i></b>'
+    },
+    {
+      name: 'Script, style and event handlers never survive',
+      input: word('<p class=MsoNormal onclick="alert(1)"><span onmouseover="x()">safe</span><script>alert(1)<\/script><style>p{}</style></p>'),
+      expected: 'safe'
+    },
+    {
+      name: 'Non-Office HTML is not detected as Office',
+      check: function () {
+        return !HtmlEditorPasteCleaner.isOfficeHtml('<p><span style="color:red">x</span></p>') &&
+          HtmlEditorPasteCleaner.isOfficeHtml(word('<p class=MsoNormal>x</p>'));
+      }
+    },
+    {
+      name: 'handlePaste ignores plain text and non-Office HTML',
+      check: function () {
+        var called = false;
+        var fakeNote = { summernote: function () { called = true; } };
+        function evt(data) {
+          return {
+            originalEvent: { clipboardData: { getData: function (t) { return data[t] || ''; } } },
+            preventDefault: function () { this.prevented = true; },
+            stopImmediatePropagation: function () {}
+          };
+        }
+        var e1 = evt({ 'text/plain': 'hello' });
+        var e2 = evt({ 'text/html': '<p>web</p>' });
+        var r1 = HtmlEditorPasteCleaner.handlePaste(e1, fakeNote);
+        var r2 = HtmlEditorPasteCleaner.handlePaste(e2, fakeNote);
+        return !r1 && !r2 && !called && !e1.prevented && !e2.prevented;
+      }
+    },
+    {
+      name: 'handlePaste cleans Office HTML and inserts via pasteHTML',
+      check: function () {
+        var inserted = null;
+        var fakeNote = { summernote: function (cmd, html) { if (cmd === 'pasteHTML') inserted = html; } };
+        var e = {
+          originalEvent: { clipboardData: { getData: function (t) {
+            return t === 'text/html' ? word('<p class=MsoNormal><b><span style="color:red">X</span></b></p>') : 'X';
+          } } },
+          preventDefault: function () { this.prevented = true; },
+          stopImmediatePropagation: function () { this.stopped = true; }
+        };
+        var handled = HtmlEditorPasteCleaner.handlePaste(e, fakeNote);
+        return handled && e.prevented && e.stopped && inserted === '<b>X</b>';
+      }
+    }
+  ];
+
+  var results = [];
+  var html = '';
+  cases.forEach(function (c) {
+    var passed, actual;
+    try {
+      if (c.check) {
+        passed = c.check();
+      } else {
+        actual = HtmlEditorPasteCleaner.clean(c.input);
+        passed = actual === c.expected;
+      }
+    } catch (e) {
+      passed = false;
+      actual = 'THREW: ' + e;
+    }
+    results.push({ name: c.name, passed: passed, actual: actual, expected: c.expected });
+    html += '<div class="' + (passed ? 'pass' : 'fail') + '">' + (passed ? 'PASS' : 'FAIL') + ' - ' + c.name + '</div>';
+    if (!passed && !c.check) {
+      html += '<pre>expected: ' + escapeHtml(c.expected) + '\nactual:   ' + escapeHtml(String(actual)) + '</pre>';
+    }
+  });
+  function escapeHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  var failed = results.filter(function (r) { return !r.passed; }).length;
+  document.getElementById('results').innerHTML = html;
+  document.getElementById('summary').textContent = (results.length - failed) + '/' + results.length + ' passed';
+  window.__pasteCleanerTestResults = results;
+</script>
+</body>
+</html>

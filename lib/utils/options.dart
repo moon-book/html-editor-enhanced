@@ -12,6 +12,9 @@ class HtmlEditorOptions {
     this.androidUseHybridComposition = true,
     this.adjustHeightForKeyboard = true,
     this.characterLimit,
+    this.cleanPastedOfficeHtml = true,
+    this.pastedFormulaPlaceholder = '[latex]',
+    this.pastedImagePlaceholder = '[img]',
     this.codeViewBgColor,
     this.codeViewTextColor,
     this.customOptions = '',
@@ -58,6 +61,46 @@ class HtmlEditorOptions {
   ///
   /// NOTE: ONLY WORKS ON iOS AND WEB PLATFORMS!!
   final int? characterLimit;
+
+  /// Converts HTML pasted from Microsoft Word / Office, Google Docs and
+  /// LibreOffice into the editor's own markup: bold becomes `<b>`, italic
+  /// `<i>`, underline `<u>`, strikethrough `<strike>`, headings become `<p>`,
+  /// Word list paragraphs become `<ul>`/`<ol>`, formulas and pictures that
+  /// cannot be shown become placeholders (see [pastedFormulaPlaceholder] and
+  /// [pastedImagePlaceholder]), and fonts, sizes, colours and Office classes are
+  /// removed. Paragraph alignment is kept. HTML from other sources (web pages,
+  /// the editor itself) and plain text are pasted unchanged.
+  ///
+  /// Web only; ignored on mobile.
+  ///
+  /// The default value is true.
+  final bool cleanPastedOfficeHtml;
+
+  /// Text of the placeholder that replaces formulas pasted from Word that are
+  /// recognised as equations (MathType / Equation Editor objects and native
+  /// Word equations), so the
+  /// user knows to enter the formula again, e.g. in LaTeX. The placeholder is
+  /// a highlighted, non-editable
+  /// `<span class="note-formula-placeholder" data-formula-placeholder="true">`
+  /// that is deleted as one unit.
+  ///
+  /// Only used when [cleanPastedOfficeHtml] is true. Web only.
+  ///
+  /// The default value is '[latex]'.
+  final String pastedFormulaPlaceholder;
+
+  /// Text of the placeholder that replaces pictures pasted from Word that
+  /// are not hosted on the web: base64 `data:` images of any type (PNG,
+  /// JPEG, WMF, ...), WMF/EMF metafiles and local `file:///` paths, so the
+  /// user knows to upload the picture again. The placeholder is a
+  /// highlighted, non-editable
+  /// `<span class="note-image-placeholder" data-image-placeholder="true">`
+  /// that is deleted as one unit. Only `http(s)` pictures are kept as images.
+  ///
+  /// Only used when [cleanPastedOfficeHtml] is true. Web only.
+  ///
+  /// The default value is '[img]'.
+  final String pastedImagePlaceholder;
 
   /// Sets the background color of the HTML code view.
   ///

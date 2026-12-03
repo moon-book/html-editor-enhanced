@@ -8,6 +8,21 @@ import 'package:flutter/services.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
 import 'package:html_editor_enhanced/utils/shims/dart_ui.dart';
 
+/// Asset holding the JS that converts HTML pasted from Word / Office /
+/// Google Docs into the editor's own markup (see [HtmlEditorOptions.cleanPastedOfficeHtml]).
+const String pasteCleanerAssetPath =
+    'packages/html_editor_enhanced/assets/paste_cleaner.js';
+
+/// Summernote `onPaste` callback entry that hands the paste event to the
+/// cleaner loaded from [pasteCleanerAssetPath].
+const String summernotePasteCleanerCallback = r'''
+        onPaste: function(e) {
+          if (window.HtmlEditorPasteCleaner) {
+            window.HtmlEditorPasteCleaner.handlePaste(e, $('#summernote-2'));
+          }
+        },
+''';
+
 /// small function to always check if mounted before running setState()
 void setState(
     bool mounted, void Function(Function()) setState, void Function() fn) {

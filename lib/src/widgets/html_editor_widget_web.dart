@@ -192,6 +192,18 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
             """;
       }
     }
+    var pasteCleanerScript = '';
+    if (widget.htmlEditorOptions.cleanPastedOfficeHtml) {
+      final pasteCleanerJs = await rootBundle.loadString(pasteCleanerAssetPath);
+      // Escape '<' so the texts can never close the inline <script> tag.
+      String jsString(String value) => jsonEncode(value).replaceAll('<', r'<');
+      final formulaText = jsString(widget.htmlEditorOptions.pastedFormulaPlaceholder);
+      final imageText = jsString(widget.htmlEditorOptions.pastedImagePlaceholder);
+      pasteCleanerScript = '<script type="text/javascript">\n$pasteCleanerJs\n'
+          'window.HtmlEditorPasteCleaner.formulaPlaceholder = $formulaText;\n'
+          'window.HtmlEditorPasteCleaner.imagePlaceholder = $imageText;\n</script>';
+      summernoteCallbacks = summernoteCallbacks + summernotePasteCleanerCallback;
+    }
     summernoteCallbacks = summernoteCallbacks + '}';
     var darkCSS = '';
     if ((Theme.of(widget.initBC).brightness == Brightness.dark || widget.htmlEditorOptions.darkMode == true) &&
@@ -227,6 +239,7 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
       });
     }
     var summernoteScripts = """
+      $pasteCleanerScript
       <script type="text/javascript">
         const resizeObserver = new ResizeObserver((entries) => {
             for (let entry of entries) {
