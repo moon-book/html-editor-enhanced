@@ -22,6 +22,7 @@ class HtmlEditorOptions {
     this.disabled = false,
     this.filePath,
     this.hint,
+    this.imageOcrOptions = const ImageOcrOptions(),
     this.initialText,
     this.inputType = HtmlInputType.text,
     this.mobileContextMenu,
@@ -141,6 +142,10 @@ class HtmlEditorOptions {
   /// editor).
   final String? hint;
 
+  /// Texts of the image popover's OCR button and its dialog. Only used when
+  /// [Callbacks.onImageOcr] is set. Web only.
+  final ImageOcrOptions imageOcrOptions;
+
   /// The initial text that is be supplied to the Html editor.
   final String? initialText;
 
@@ -179,6 +184,129 @@ class HtmlEditorOptions {
   ///
   /// Default value is false.
   final bool spellCheck;
+}
+
+/// Where the HTML confirmed in the OCR dialog goes in the editor.
+enum ImageOcrApplyMode {
+  /// Replaces the image the OCR button was clicked on.
+  replaceImage,
+
+  /// Inserts at the editor's last cursor position, keeping the image.
+  insertAtCursor,
+
+  /// Replaces the whole content of the editor.
+  replaceAll,
+}
+
+/// Texts of the image popover's OCR button and of the OCR dialog opened by
+/// it (see [Callbacks.onImageOcr]).
+class ImageOcrOptions {
+  const ImageOcrOptions({
+    this.buttonText = 'OCR',
+    this.buttonTooltip = 'Nhận dạng ảnh',
+    this.dialogTitle = 'OCR thành văn bản',
+    this.dialogSubtitle,
+    this.changeImageText = 'Đổi ảnh',
+    this.defaultFileName = 'image.png',
+    this.pasteHintPrefix = 'Hoặc nhấn',
+    this.pasteHintSuffix = 'để dán ảnh',
+    this.originalImageLabel = 'Ảnh gốc',
+    this.fitText = 'Vừa khung',
+    this.resultLabel = 'Kết quả OCR',
+    this.editTabText = 'Soạn thảo',
+    this.htmlTabText = 'HTML',
+    this.previewTabText = 'Xem trước',
+    this.recognizingText = 'Đang nhận dạng...',
+    this.emptyResultText = 'Không nhận dạng được nội dung trong ảnh.',
+    this.errorText = 'Nhận dạng thất bại.',
+    this.applyLabel = 'Áp dụng vào nội dung',
+    this.replaceImageText = 'Thay ảnh đã chọn',
+    this.insertAtCursorText = 'Chèn tại con trỏ',
+    this.replaceAllText = 'Thay toàn bộ nội dung',
+    this.defaultApplyMode = ImageOcrApplyMode.replaceImage,
+    this.cancelText = 'Hủy',
+    this.recognizeText = 'Nhận dạng ảnh',
+    this.recognizeAgainText = 'Nhận dạng lại',
+    this.okText = 'Đồng ý',
+  });
+
+  /// Label of the button in the image popover.
+  final String buttonText;
+
+  /// Tooltip of the button in the image popover.
+  final String buttonTooltip;
+
+  /// Title of the dialog.
+  final String dialogTitle;
+
+  /// Grey text shown after the title, e.g. the name of the edited field.
+  final String? dialogSubtitle;
+
+  /// Button that picks another image file.
+  final String changeImageText;
+
+  /// Name shown for an image that has no `data-filename`.
+  final String defaultFileName;
+
+  /// Text before the "Ctrl + V" keys of the paste hint.
+  final String pasteHintPrefix;
+
+  /// Text after the "Ctrl + V" keys of the paste hint.
+  final String pasteHintSuffix;
+
+  /// Heading of the left pane (original image).
+  final String originalImageLabel;
+
+  /// Button that fits the image to the left pane.
+  final String fitText;
+
+  /// Heading of the right pane (OCR result).
+  final String resultLabel;
+
+  /// Tab that edits the result as rich text.
+  final String editTabText;
+
+  /// Tab that edits the result's HTML source.
+  final String htmlTabText;
+
+  /// Tab that shows the result read-only.
+  final String previewTabText;
+
+  /// Shown in the result pane while [Callbacks.onImageOcr] runs.
+  final String recognizingText;
+
+  /// Shown when [Callbacks.onImageOcr] returns null or empty HTML.
+  final String emptyResultText;
+
+  /// Shown, followed by the error, when [Callbacks.onImageOcr] throws.
+  final String errorText;
+
+  /// Heading of the apply options, shown once there is a result.
+  final String applyLabel;
+
+  /// Option for [ImageOcrApplyMode.replaceImage].
+  final String replaceImageText;
+
+  /// Option for [ImageOcrApplyMode.insertAtCursor].
+  final String insertAtCursorText;
+
+  /// Option for [ImageOcrApplyMode.replaceAll].
+  final String replaceAllText;
+
+  /// Apply option selected when the dialog opens.
+  final ImageOcrApplyMode defaultApplyMode;
+
+  /// Closes the dialog without changes.
+  final String cancelText;
+
+  /// Runs [Callbacks.onImageOcr] the first time.
+  final String recognizeText;
+
+  /// Runs [Callbacks.onImageOcr] again once there is a result or an error.
+  final String recognizeAgainText;
+
+  /// Applies the result to the editor.
+  final String okText;
 }
 
 /// Options that modify the toolbar and its behavior

@@ -15,6 +15,7 @@ class Callbacks {
     this.onBlur,
     this.onBlurCodeview,
     this.onImageLinkInsert,
+    this.onImageOcr,
     this.onImageUpload,
     this.onImageUploadError,
     this.onInit,
@@ -109,6 +110,22 @@ class Callbacks {
   /// [controller.insertNetworkImage] in your callback function, otherwise
   /// nothing will be inserted into the editor!
   void Function(String?)? onImageLinkInsert;
+
+  /// Converts an image of the editor to HTML with your own OCR API. Setting
+  /// it adds an "OCR" button to the image popover.
+  ///
+  /// The button opens a dialog with the image on the left (it can be changed
+  /// with a file or pasted with Ctrl + V) and the result on the right. This
+  /// function runs when the user presses "Nhận dạng ảnh" and receives the
+  /// image's `src` (a URL or a base64 `data:` URL); return the HTML, or null
+  /// when nothing was recognised. Errors thrown are shown in the dialog.
+  /// The result can be edited, then replaces the image, is inserted at the
+  /// cursor or replaces the whole content.
+  ///
+  /// The dialog texts are set with [HtmlEditorOptions.imageOcrOptions].
+  ///
+  /// Web only; ignored on mobile.
+  Future<String?> Function(String imageSrc)? onImageOcr;
 
   /// Called whenever an image is inserted via upload. The function passes the
   /// [FileUpload] class, containing the filename, size, MIME type, base64 data,

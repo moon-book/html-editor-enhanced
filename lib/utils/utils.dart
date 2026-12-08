@@ -23,6 +23,27 @@ const String summernotePasteCleanerCallback = r'''
         },
 ''';
 
+/// Asset holding the JS of the image popover's OCR button
+/// (see [Callbacks.onImageOcr]).
+const String imageOcrAssetPath =
+    'packages/html_editor_enhanced/assets/image_ocr.js';
+
+/// Summernote options that add the OCR button (loaded from
+/// [imageOcrAssetPath]) after the default image popover buttons.
+const String summernoteImageOcrOptions = r'''
+            buttons: {
+              imageOcr: function(context) { return window.HtmlEditorImageOcr.button(context); },
+            },
+            popover: {
+              image: [
+                ['resize', ['resizeFull', 'resizeHalf', 'resizeQuarter', 'resizeNone']],
+                ['float', ['floatLeft', 'floatRight', 'floatNone']],
+                ['remove', ['removeMedia']],
+                ['ocr', ['imageOcr']],
+              ],
+            },
+''';
+
 /// small function to always check if mounted before running setState()
 void setState(
     bool mounted, void Function(Function()) setState, void Function() fn) {
