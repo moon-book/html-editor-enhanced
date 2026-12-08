@@ -694,16 +694,29 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
       final src = data['src'] as String? ?? '';
       final fileName = data['fileName'] as String? ?? '';
       if (!mounted) return;
-      final result = await showDialog<ImageOcrDialogResult>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => ImageOcrDialogWeb(
-          imageSrc: src,
-          fileName: fileName,
-          convert: convert,
-          options: widget.htmlEditorOptions.imageOcrOptions,
-        ),
-      );
+      final options = widget.htmlEditorOptions.imageOcrOptions;
+      final showInOwnView = widget.callbacks?.onShowImageOcr;
+      final result = showInOwnView != null
+          ? await showInOwnView(
+              (onClose) => ImageOcrDialogWeb(
+                imageSrc: src,
+                fileName: fileName,
+                convert: convert,
+                options: options,
+                onClose: onClose,
+              ),
+            )
+          : await showDialog<ImageOcrDialogResult>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => ImageOcrDialogWeb(
+                imageSrc: src,
+                fileName: fileName,
+                convert: convert,
+                options: options,
+              ),
+            );
+      if (!mounted) return;
       await _applyImageOcr(id, result);
     });
   }

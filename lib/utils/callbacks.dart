@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
+
+/// Builds the OCR dialog's content; [onClose] receives the result (null when
+/// cancelled). See [Callbacks.onShowImageOcr].
+typedef ImageOcrContentBuilder = Widget Function(ValueChanged<ImageOcrDialogResult?> onClose);
 
 /// Manages all the callback functions the library provides
 class Callbacks {
@@ -16,6 +21,7 @@ class Callbacks {
     this.onBlurCodeview,
     this.onImageLinkInsert,
     this.onImageOcr,
+    this.onShowImageOcr,
     this.onImageUpload,
     this.onImageUploadError,
     this.onInit,
@@ -126,6 +132,14 @@ class Callbacks {
   ///
   /// Web only; ignored on mobile.
   Future<String?> Function(String imageSrc)? onImageOcr;
+
+  /// Shows the OCR content somewhere other than the default dialog, e.g. in
+  /// a window of your own. Put `buildContent(close)` in it, where `close`
+  /// closes it, and complete with the result `close` received, or null when
+  /// it was closed another way. Unset shows the default dialog.
+  ///
+  /// Web only; used only with [onImageOcr].
+  Future<ImageOcrDialogResult?> Function(ImageOcrContentBuilder buildContent)? onShowImageOcr;
 
   /// Called whenever an image is inserted via upload. The function passes the
   /// [FileUpload] class, containing the filename, size, MIME type, base64 data,

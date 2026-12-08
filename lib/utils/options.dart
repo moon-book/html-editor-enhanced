@@ -198,6 +198,17 @@ enum ImageOcrApplyMode {
   replaceAll,
 }
 
+/// What the user confirmed in the OCR dialog (see [Callbacks.onImageOcr]).
+class ImageOcrDialogResult {
+  const ImageOcrDialogResult({required this.html, required this.mode});
+
+  /// The (possibly edited) OCR result.
+  final String html;
+
+  /// Where [html] goes in the editor.
+  final ImageOcrApplyMode mode;
+}
+
 /// Texts of the image popover's OCR button and of the OCR dialog opened by
 /// it (see [Callbacks.onImageOcr]).
 class ImageOcrOptions {

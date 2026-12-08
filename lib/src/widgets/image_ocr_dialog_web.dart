@@ -9,17 +9,6 @@ import 'package:html_editor_enhanced/html_editor.dart';
 import 'package:html_editor_enhanced/src/widgets/image_ocr/ocr_image_viewer_web.dart';
 import 'package:html_editor_enhanced/utils/utils.dart' show getRandString;
 
-/// What the user confirmed in [ImageOcrDialogWeb].
-class ImageOcrDialogResult {
-  const ImageOcrDialogResult({required this.html, required this.mode});
-
-  /// The (possibly edited) OCR result.
-  final String html;
-
-  /// Where [html] goes in the editor.
-  final ImageOcrApplyMode mode;
-}
-
 const Color _accent = Color(0xFF1F6B4F);
 const Color _accentLight = Color(0xFFE3F1EA);
 const Color _border = Color(0xFFDADCE0);
@@ -40,8 +29,15 @@ class ImageOcrDialogWeb extends StatefulWidget {
     required this.fileName,
     required this.convert,
     required this.options,
+    this.onClose,
     Key? key,
   }) : super(key: key);
+
+  /// Called with the result (null when cancelled) instead of popping the
+  /// route. When set, the content fills its parent without the [Dialog]
+  /// frame and title, e.g. to show it in a window of your own
+  /// (see [Callbacks.onShowImageOcr]).
+  final ValueChanged<ImageOcrDialogResult?>? onClose;
 
   /// `src` of the image to convert (URL or base64 `data:` URL).
   final String imageSrc;
@@ -213,13 +209,25 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
     if (controller == null) return;
     final content = (await controller.getText()).trim();
     if (!mounted || content.isEmpty) return;
-    Navigator.of(context).pop(ImageOcrDialogResult(html: content, mode: _applyMode));
+    _close(ImageOcrDialogResult(html: content, mode: _applyMode));
+  }
+
+  void _close([ImageOcrDialogResult? result]) {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose(result);
+      return;
+    }
+    Navigator.of(context).pop(result);
   }
 
   // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
+    final embedded = widget.onClose != null;
+    final content = _buildContent(showHeader: !embedded);
+    if (embedded) return ColoredBox(color: Colors.white, child: content);
     final size = MediaQuery.of(context).size;
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -229,11 +237,19 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
       child: SizedBox(
         width: math.min(1240, size.width * 0.94),
         height: math.min(860, size.height * 0.94),
-        child: Column(
+        child: content,
+      ),
+    );
+  }
+
+  Widget _buildContent({required bool showHeader}) {
+    return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(),
-            const Divider(height: 1, color: _border),
+            if (showHeader) ...[
+              _buildHeader(),
+              const Divider(height: 1, color: _border),
+            ],
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -260,9 +276,7 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
             const Divider(height: 1, color: _border),
             _buildFooter(),
           ],
-        ),
-      ),
-    );
+        );
   }
 
   Widget _buildHeader() {
@@ -476,7 +490,7 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          _SecondaryButton(label: _texts.cancelText, onPressed: () => Navigator.of(context).pop()),
+          _SecondaryButton(label: _texts.cancelText, onPressed: _close),
           const SizedBox(width: 10),
           _SecondaryButton(label: recognizeLabel, onPressed: recognizing ? null : _recognize),
           const SizedBox(width: 10),
