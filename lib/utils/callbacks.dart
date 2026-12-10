@@ -1,11 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
-
-/// Builds the OCR dialog's content; [onClose] receives the result (null when
-/// cancelled). See [Callbacks.onShowImageOcr].
-typedef ImageOcrContentBuilder = Widget Function(ValueChanged<ImageOcrDialogResult?> onClose);
 
 /// Manages all the callback functions the library provides
 class Callbacks {
@@ -21,7 +16,6 @@ class Callbacks {
     this.onBlurCodeview,
     this.onImageLinkInsert,
     this.onImageOcr,
-    this.onShowImageOcr,
     this.onImageUpload,
     this.onImageUploadError,
     this.onInit,
@@ -117,29 +111,19 @@ class Callbacks {
   /// nothing will be inserted into the editor!
   void Function(String?)? onImageLinkInsert;
 
-  /// Converts an image of the editor to HTML with your own OCR API. Setting
-  /// it adds an "OCR" button to the image popover.
+  /// Setting it adds an "OCR" button to the image popover; clicking it calls
+  /// this with the image's `src` (a URL or a base64 `data:` URL) and its
+  /// `data-filename` (empty when unset).
   ///
-  /// The button opens a dialog with the image on the left (it can be changed
-  /// with a file or pasted with Ctrl + V) and the result on the right. This
-  /// function runs when the user presses "Nhận dạng ảnh" and receives the
-  /// image's `src` (a URL or a base64 `data:` URL); return the HTML, or null
-  /// when nothing was recognised. Errors thrown are shown in the dialog.
-  /// The result can be edited, then replaces the image, is inserted at the
-  /// cursor or replaces the whole content.
+  /// Show the OCR UI yourself, e.g. `ImageOcrDialogWeb` from
+  /// `package:html_editor_enhanced/image_ocr.dart` in a dialog or a window,
+  /// and put its [ImageOcrDialogResult] into the editor with the controller
+  /// (e.g. `getText`, replace the image, `setText`).
   ///
-  /// The dialog texts are set with [HtmlEditorOptions.imageOcrOptions].
+  /// The button texts are set with [HtmlEditorOptions.imageOcrOptions].
   ///
   /// Web only; ignored on mobile.
-  Future<String?> Function(String imageSrc)? onImageOcr;
-
-  /// Shows the OCR content somewhere other than the default dialog, e.g. in
-  /// a window of your own. Put `buildContent(close)` in it, where `close`
-  /// closes it, and complete with the result `close` received, or null when
-  /// it was closed another way. Unset shows the default dialog.
-  ///
-  /// Web only; used only with [onImageOcr].
-  Future<ImageOcrDialogResult?> Function(ImageOcrContentBuilder buildContent)? onShowImageOcr;
+  void Function(String imageSrc, String fileName)? onImageOcr;
 
   /// Called whenever an image is inserted via upload. The function passes the
   /// [FileUpload] class, containing the filename, size, MIME type, base64 data,

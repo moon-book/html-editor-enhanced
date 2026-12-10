@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
 import 'package:html_editor_enhanced/utils/utils.dart';
-import 'package:html_editor_enhanced/src/widgets/image_ocr_dialog_web.dart';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 // import 'package:html_editor_enhanced/utils/shims/dart_ui.dart' as ui;
@@ -453,12 +452,6 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
                       }
                   }
               }
-              if (data["type"].includes("replaceOcrImage")) {
-                window.HtmlEditorImageOcr.replace(data["id"], data["html"], \$('#summernote-2'));
-              }
-              if (data["type"].includes("releaseOcrImage")) {
-                window.HtmlEditorImageOcr.release(data["id"]);
-              }
               if (data["type"].includes("insertTable")) {
                 \$('#summernote-2').summernote('insertTable', data["dimensions"]);
               }
@@ -680,68 +673,21 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
     );
   }
 
-  /// Opens [ImageOcrDialogWeb] when the image popover's OCR button is clicked,
-  /// then replaces the image with the confirmed HTML.
-  void _listenImageOcr(Future<String?> Function(String imageSrc) convert) {
-    html.window.onMessage.listen((event) async {
+  /// Calls [onImageOcr] when the image popover's OCR button is clicked.
+  void _listenImageOcr(void Function(String imageSrc, String fileName) onImageOcr) {
+    html.window.onMessage.listen((event) {
       final data = event.data is String ? json.decode(event.data as String) : null;
       if (data is! Map ||
           data['view'] != createdViewId ||
           data['type'] != 'toDart: onImageOcr') {
         return;
       }
-      final id = data['id'] as String;
+      if (!mounted) {
+        return;
+      }
       final src = data['src'] as String? ?? '';
-      final fileName = data['fileName'] as String? ?? '';
-      if (!mounted) return;
-      final options = widget.htmlEditorOptions.imageOcrOptions;
-      final showInOwnView = widget.callbacks?.onShowImageOcr;
-      final result = showInOwnView != null
-          ? await showInOwnView(
-              (onClose) => ImageOcrDialogWeb(
-                imageSrc: src,
-                fileName: fileName,
-                convert: convert,
-                options: options,
-                onClose: onClose,
-              ),
-            )
-          : await showDialog<ImageOcrDialogResult>(
-              context: context,
-              barrierDismissible: false,
-              builder: (_) => ImageOcrDialogWeb(
-                imageSrc: src,
-                fileName: fileName,
-                convert: convert,
-                options: options,
-              ),
-            );
-      if (!mounted) return;
-      await _applyImageOcr(id, result);
+      onImageOcr(src, data['fileName'] as String? ?? '');
     });
-  }
-
-  /// Puts the HTML confirmed in the OCR dialog of image request [id] into the
-  /// editor, or forgets the request when the dialog was cancelled.
-  Future<void> _applyImageOcr(String id, ImageOcrDialogResult? result) async {
-    void post(String type, [Map<String, Object> extra = const {}]) {
-      html.window.postMessage(jsonEncode({'type': type, 'view': createdViewId, 'id': id, ...extra}), '*');
-    }
-
-    if (result == null) {
-      post('toIframe: releaseOcrImage');
-      return;
-    }
-    switch (result.mode) {
-      case ImageOcrApplyMode.replaceImage:
-        post('toIframe: replaceOcrImage', {'html': result.html});
-      case ImageOcrApplyMode.insertAtCursor:
-        post('toIframe: releaseOcrImage');
-        widget.controller.insertHtml(result.html);
-      case ImageOcrApplyMode.replaceAll:
-        post('toIframe: releaseOcrImage');
-        await widget.controller.setText(result.html);
-    }
   }
 
   /// Adds the callbacks the user set into JavaScript

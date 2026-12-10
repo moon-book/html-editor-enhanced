@@ -19,10 +19,11 @@ enum _OcrStatus { idle, recognizing, done, failed }
 
 enum _ResultTab { edit, html, preview }
 
-/// Dialog that converts an image of the editor with [Callbacks.onImageOcr]:
-/// the image on the left (changeable with a file or Ctrl + V), the editable
-/// result on the right. Pops with an [ImageOcrDialogResult], or null when
-/// cancelled.
+/// Dialog that converts an image to HTML with [convert]: the image on the
+/// left (changeable with a file or Ctrl + V), the editable result on the
+/// right. Pops with an [ImageOcrDialogResult], or null when cancelled.
+///
+/// Show it from [Callbacks.onImageOcr]; the caller applies the result.
 class ImageOcrDialogWeb extends StatefulWidget {
   const ImageOcrDialogWeb({
     required this.imageSrc,
@@ -35,8 +36,7 @@ class ImageOcrDialogWeb extends StatefulWidget {
 
   /// Called with the result (null when cancelled) instead of popping the
   /// route. When set, the content fills its parent without the [Dialog]
-  /// frame and title, e.g. to show it in a window of your own
-  /// (see [Callbacks.onShowImageOcr]).
+  /// frame and title, e.g. to show it in a window of your own.
   final ValueChanged<ImageOcrDialogResult?>? onClose;
 
   /// `src` of the image to convert (URL or base64 `data:` URL).
@@ -45,7 +45,9 @@ class ImageOcrDialogWeb extends StatefulWidget {
   /// File name shown next to "Đổi ảnh"; empty uses the default name.
   final String fileName;
 
-  /// Converts an image `src` to HTML; see [Callbacks.onImageOcr].
+  /// Converts an image `src` (URL or base64 `data:` URL) to HTML, e.g. with
+  /// your OCR API; return null when nothing was recognised. Errors thrown are
+  /// shown in the dialog.
   final Future<String?> Function(String imageSrc) convert;
 
   final ImageOcrOptions options;
@@ -147,7 +149,9 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
       status = 'error';
       content = '${_texts.errorText}\n$error';
     }
-    if (!mounted || request != _request) return;
+    if (!mounted || request != _request) {
+      return;
+    }
     setState(() {
       if (status == 'done') {
         _status = _OcrStatus.done;

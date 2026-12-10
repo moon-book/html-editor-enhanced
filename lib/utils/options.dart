@@ -142,7 +142,7 @@ class HtmlEditorOptions {
   /// editor).
   final String? hint;
 
-  /// Texts of the image popover's OCR button and its dialog. Only used when
+  /// Texts of the image popover's OCR button, shown when
   /// [Callbacks.onImageOcr] is set. Web only.
   final ImageOcrOptions imageOcrOptions;
 
@@ -186,7 +186,7 @@ class HtmlEditorOptions {
   final bool spellCheck;
 }
 
-/// Where the HTML confirmed in the OCR dialog goes in the editor.
+/// Where the user chose to put the HTML confirmed in the OCR dialog.
 enum ImageOcrApplyMode {
   /// Replaces the image the OCR button was clicked on.
   replaceImage,
@@ -198,7 +198,8 @@ enum ImageOcrApplyMode {
   replaceAll,
 }
 
-/// What the user confirmed in the OCR dialog (see [Callbacks.onImageOcr]).
+/// What the user confirmed in the OCR dialog; the app applies it to the
+/// editor (see [Callbacks.onImageOcr]).
 class ImageOcrDialogResult {
   const ImageOcrDialogResult({required this.html, required this.mode});
 
@@ -209,8 +210,8 @@ class ImageOcrDialogResult {
   final ImageOcrApplyMode mode;
 }
 
-/// Texts of the image popover's OCR button and of the OCR dialog opened by
-/// it (see [Callbacks.onImageOcr]).
+/// Texts of the image popover's OCR button (see [Callbacks.onImageOcr]) and
+/// of the OCR dialog.
 class ImageOcrOptions {
   const ImageOcrOptions({
     this.buttonText = 'OCR',
@@ -283,13 +284,13 @@ class ImageOcrOptions {
   /// Tab that shows the result read-only.
   final String previewTabText;
 
-  /// Shown in the result pane while [Callbacks.onImageOcr] runs.
+  /// Shown in the result pane while the dialog's `convert` runs.
   final String recognizingText;
 
-  /// Shown when [Callbacks.onImageOcr] returns null or empty HTML.
+  /// Shown when the dialog's `convert` returns null or empty HTML.
   final String emptyResultText;
 
-  /// Shown, followed by the error, when [Callbacks.onImageOcr] throws.
+  /// Shown, followed by the error, when the dialog's `convert` throws.
   final String errorText;
 
   /// Heading of the apply options, shown once there is a result.
@@ -310,10 +311,10 @@ class ImageOcrOptions {
   /// Closes the dialog without changes.
   final String cancelText;
 
-  /// Runs [Callbacks.onImageOcr] the first time.
+  /// Runs the dialog's `convert` the first time.
   final String recognizeText;
 
-  /// Runs [Callbacks.onImageOcr] again once there is a result or an error.
+  /// Runs the dialog's `convert` again once there is a result or an error.
   final String recognizeAgainText;
 
   /// Applies the result to the editor.
