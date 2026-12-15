@@ -41,6 +41,7 @@ class TextAutocompleteOptions {
     this.suffix = ']]',
     this.backgroundColor = Colors.white,
     this.maxSuggestions = 20,
+    this.fontWeight = FontWeight.w700,
   })  : assert(prefix != ''),
         assert(suffix != ''),
         assert(maxSuggestions > 0);
@@ -61,6 +62,10 @@ class TextAutocompleteOptions {
   final String suffix;
   final Color backgroundColor;
   final int maxSuggestions;
+
+  /// Font weight of the numeric ID inside a complete token (not its delimiters).
+  /// Applied on load, typing and paste using spans retained in exported HTML.
+  final FontWeight fontWeight;
 }
 
 /// Options that modify the editor and its behavior

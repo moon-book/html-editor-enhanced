@@ -310,7 +310,7 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
             backgroundColor: autocomplete.backgroundColor,
           )));
     }
-    if (highlightRules.isNotEmpty) {
+    if (highlightRules.isNotEmpty || autocomplete != null) {
       final script = await rootBundle.loadString(
           'packages/html_editor_enhanced/assets/text_highlighter.js');
       String cssColor(Color color) {
@@ -328,9 +328,15 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
         };
       }).toList();
       final config = jsonEncode(rules).replaceAll('<', r'\u003c');
+      final tokenStyle = autocomplete == null ? 'null' : jsonEncode({
+        'prefix': autocomplete.prefix,
+        'suffix': autocomplete.suffix,
+        // ignore: deprecated_member_use
+        'fontWeight': (autocomplete.fontWeight.index + 1) * 100,
+      }).replaceAll('<', r'\u003c');
       textHighlighterScript = '<script>\n$script\n</script>';
       textHighlighterInit =
-          "window.HtmlEditorTextHighlighter.attach(document.querySelector('.note-editable'), $config);";
+          "textHighlighter = window.HtmlEditorTextHighlighter.attach(document.querySelector('.note-editable'), $config, $tokenStyle, document.querySelector('#summernote-2'));";
     }
     var textAutocompleteScript = '';
     var textAutocompleteInit = '';
@@ -366,6 +372,7 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
         });
 
         \$(document).ready(function () {
+          var textHighlighter;
           \$('#summernote-2').summernote({
             placeholder: "${widget.htmlEditorOptions.hint}",
             tabsize: 2,
@@ -382,6 +389,10 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
           $textHighlighterInit
           $textAutocompleteInit
           \$('#summernote-2').on('summernote.change', function(_, contents, \$editable) {
+            if (textHighlighter) {
+              textHighlighter.refresh();
+              contents = \$('.note-editable').html();
+            }
             var firstParagraph = document.querySelector('.note-editable p');
             if (firstParagraph) {
               var paragraphStyle = window.getComputedStyle(firstParagraph);

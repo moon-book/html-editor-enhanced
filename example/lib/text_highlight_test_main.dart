@@ -41,7 +41,7 @@ class _TextHighlightTestPageState extends State<TextHighlightTestPage> {
             'Nền trắng: [[1]] chữ vàng · [[2]] chữ đỏ · Màu theo map ID.\n'
             'Gõ [[ để xem ID, gõ số để lọc, dùng ↑/↓ và Enter/Tab hoặc click. Esc để đóng.\n'
             'Thử chọn text ngược chiều, paste nhiều dòng và gõ tiếng Việt. '
-            'Đọc HTML để kiểm tra highlight không thêm thẻ vào nội dung.',
+            'Đọc HTML để kiểm tra font-weight của ID; màu highlight chỉ dùng khi hiển thị.',
           ),
           const SizedBox(height: 12),
           Text('ID hiện có: ${_availableIds.join(', ')}'),
@@ -83,6 +83,7 @@ class _TextHighlightTestPageState extends State<TextHighlightTestPage> {
               textAutocomplete: TextAutocompleteOptions(
                 colors: _idColors,
                 onAvailableIds: () => _availableIds,
+                fontWeight: FontWeight.w700,
               ),
             ),
             otherOptions: const OtherOptions(height: 360),
