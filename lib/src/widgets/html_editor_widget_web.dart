@@ -1,5 +1,6 @@
 export 'dart:html';
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -60,13 +61,57 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
   /// Tracks whether the editor was disabled onInit (to avoid re-disabling on reload)
   bool alreadyDisabled = false;
 
+  html.IFrameElement? _editorIframe;
+  StreamSubscription<html.MessageEvent>? _availableIdsSubscription;
+
   @override
   void initState() {
     actualHeight = widget.otherOptions.height;
     createdViewId = getRandString(10);
     widget.controller.viewId = createdViewId;
+    _availableIdsSubscription =
+        html.window.onMessage.listen(_handleAvailableIdsRequest);
     initSummernote();
     super.initState();
+  }
+
+  @override
+  void dispose() {
+    _availableIdsSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _handleAvailableIdsRequest(html.MessageEvent event) {
+    // dart:html wraps cross-frame windows, so comparing event.source with
+    // contentWindow does not reliably test native window identity.
+    if (!mounted || _editorIframe == null ||
+        event.origin != html.window.location.origin || event.data is! String) {
+      return;
+    }
+    dynamic data;
+    try {
+      data = jsonDecode(event.data as String);
+    } on FormatException {
+      return;
+    }
+    if (data is! Map || data['view'] != createdViewId ||
+        data['type'] != 'toDart: onAvailableIds') {
+      return;
+    }
+    final response = <String, dynamic>{
+      'view': createdViewId,
+      'type': 'toIframe: onAvailableIds',
+      'requestId': data['requestId'],
+    };
+    try {
+      final options = widget.htmlEditorOptions.textAutocomplete;
+      final ids = options?.onAvailableIds?.call() ??
+          options?.ids ?? options?.colors.keys.toList() ?? <int>[];
+      response['ids'] = List<int>.of(ids).map((id) => id.toString()).toList();
+    } catch (error) {
+      response['error'] = error.toString();
+    }
+    _editorIframe?.contentWindow?.postMessage(jsonEncode(response), '*');
   }
 
   void initSummernote() async {
@@ -253,9 +298,63 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
             '\n';
       });
     }
+    var textHighlighterScript = '';
+    var textHighlighterInit = '';
+    final autocomplete = widget.htmlEditorOptions.textAutocomplete;
+    final highlightRules = [...widget.htmlEditorOptions.textHighlightRules];
+    if (autocomplete != null) {
+      highlightRules.addAll(autocomplete.colors.entries.map((entry) =>
+          TextHighlightRule(
+            pattern: '${autocomplete.prefix}${entry.key}${autocomplete.suffix}',
+            textColor: entry.value,
+            backgroundColor: autocomplete.backgroundColor,
+          )));
+    }
+    if (highlightRules.isNotEmpty) {
+      final script = await rootBundle.loadString(
+          'packages/html_editor_enhanced/assets/text_highlighter.js');
+      String cssColor(Color color) {
+        // ignore: deprecated_member_use
+        final value = color.value;
+        return 'rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${((value >> 24) & 255) / 255})';
+      }
+      final rules = highlightRules.map((rule) {
+        return {
+          'pattern': rule.pattern,
+          'isRegex': rule.isRegex,
+          'caseSensitive': rule.caseSensitive,
+          'textColor': cssColor(rule.textColor),
+          'backgroundColor': cssColor(rule.backgroundColor),
+        };
+      }).toList();
+      final config = jsonEncode(rules).replaceAll('<', r'\u003c');
+      textHighlighterScript = '<script>\n$script\n</script>';
+      textHighlighterInit =
+          "window.HtmlEditorTextHighlighter.attach(document.querySelector('.note-editable'), $config);";
+    }
+    var textAutocompleteScript = '';
+    var textAutocompleteInit = '';
+    if (autocomplete != null) {
+      final script = await rootBundle.loadString(
+          'packages/html_editor_enhanced/assets/text_autocomplete.js');
+      final config = jsonEncode({
+        'viewId': createdViewId,
+        'requestAvailableIds': autocomplete.onAvailableIds != null,
+        'ids': (autocomplete.ids ?? autocomplete.colors.keys.toList())
+            .map((id) => id.toString()).toList(),
+        'prefix': autocomplete.prefix,
+        'suffix': autocomplete.suffix,
+        'maxSuggestions': autocomplete.maxSuggestions,
+      }).replaceAll('<', r'\u003c');
+      textAutocompleteScript = '<script>\n$script\n</script>';
+      textAutocompleteInit =
+          "window.HtmlEditorTextAutocomplete.attach(document.querySelector('.note-editable'), document.querySelector('#summernote-2'), $config);";
+    }
     var summernoteScripts = """
       $pasteCleanerScript
       $imageOcrScript
+      $textHighlighterScript
+      $textAutocompleteScript
       <script type="text/javascript">
         const resizeObserver = new ResizeObserver((entries) => {
             for (let entry of entries) {
@@ -280,6 +379,8 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
             $summernoteCallbacks
           });
           
+          $textHighlighterInit
+          $textAutocompleteInit
           \$('#summernote-2').on('summernote.change', function(_, contents, \$editable) {
             var firstParagraph = document.querySelector('.note-editable p');
             if (firstParagraph) {
@@ -473,7 +574,9 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
         }
         
         function onSelectionChange() {
-          let {anchorNode, anchorOffset, focusNode, focusOffset} = document.getSelection();
+          const selection = document.getSelection();
+          if (!selection || !selection.focusNode || !selection.focusNode.parentNode) return;
+          let {anchorNode, anchorOffset, focusNode, focusOffset} = selection;
           var isBold = false;
           var isItalic = false;
           var isUnderline = false;
@@ -623,6 +726,7 @@ class _HtmlEditorWidgetWebState extends State<HtmlEditorWidget> {
         html.window.postMessage(jsonStr, '*');
         html.window.postMessage(jsonStr2, '*');
       });
+    _editorIframe = iframe;
     ui.platformViewRegistry.registerViewFactory(createdViewId, (int viewId) => iframe);
     setState(mounted, this.setState, () {
       summernoteInit = Future.value(true);

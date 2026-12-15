@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Runtime available ID callback tests</title>
+<link rel="stylesheet" href="../../lib/assets/summernote-0.9.0/summernote-lite.min.css">
+<script src="../../lib/assets/jquery.min.js"></script>
+<script src="../../lib/assets/summernote-0.9.0/summernote-lite.min.js"></script>
+<script src="../../lib/assets/text_autocomplete.js"></script>
+<div id="editor"></div><button id="outside">Outside</button><pre id="results"></pre>
+<script>
+(async function () {
+  const results = [];
+  const tick = () => new Promise(resolve => setTimeout(resolve, 30));
+  function check(value, label) { if (!value) throw new Error(label); results.push('PASS ' + label); }
+  let availableIds = [], held = [], hold = false, fail = false, calls = 0;
+  function respond(request, ids, error) {
+    window.postMessage(JSON.stringify({view: 'test', type: 'toIframe: onAvailableIds',
+      requestId: request.requestId, ids, error}), '*');
+  }
+  // Emulate the parent/Dart bridge with the real request/response protocol.
+  window.addEventListener('message', event => {
+    if (typeof event.data !== 'string') return;
+    const request = JSON.parse(event.data);
+    if (request.type !== 'toDart: onAvailableIds' || request.view !== 'test') return;
+    calls++;
+    if (hold) held.push(request);
+    else respond(request, availableIds.slice(), fail ? 'callback failed' : null);
+  });
+  try {
+    $('#editor').summernote();
+    const editable = document.querySelector('.note-editable');
+    HtmlEditorTextAutocomplete.attach(editable, document.querySelector('#editor'), {
+      ids: ['999'], viewId: 'test', requestAvailableIds: true,
+      prefix: '[[', suffix: ']]', maxSuggestions: 20
+    });
+    const menu = document.querySelector('.note-text-autocomplete');
+    const open = () => menu.style.display !== 'none';
+    const options = () => Array.from(menu.children).map(item => item.textContent).join();
+    async function load() {
+      $('#editor').summernote('code', '<p>Text</p>');
+      editable.focus();
+      getSelection().collapse(editable.firstChild.firstChild, 4);
+      await tick();
+    }
+    async function type(text) { document.execCommand('insertText', false, text); await tick(); }
+    function key(key) { editable.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})); }
+    await load(); await type(' [[');
+    check(!open() && calls > 0, 'initial empty callback hides menu and ignores static IDs');
+    availableIds.push(1, 2);
+    await type('2');
+    check(open() && options() === '2', 'runtime additions returned on next filtering');
+    key('Enter'); await tick();
+    check(editable.textContent === 'Text [[2]]', 'callback ID completion preserves caret and surrounding text');
+    await load(); await type(' [[');
+    check(options() === '1,2', 'callback invoked again when reopening');
+    availableIds.splice(availableIds.indexOf(2), 1);
+    await type('2');
+    check(!open(), 'runtime removal reflected on next filtering');
+    availableIds.length = 0;
+    await load(); await type(' [[');
+    check(!open(), 'clearing runtime list hides suggestions');
+    availableIds.push(3);
+    await type('3');
+    check(open() && options() === '3', 'empty list can be populated again without reinitialization');
+
+    hold = true; held = [];
+    await load(); await type(' [['); await type('2');
+    check(held.length === 2, 'separate correlated requests for opening and filtering');
+    respond(held[1], ['2', '20']); await tick();
+    check(open() && options() === '2,20', 'newest query response displayed');
+    respond(held[0], ['1']); await tick();
+    check(open() && options() === '2,20', 'late old response cannot replace newer results');
+
+    held = [];
+    await load(); await type(' [[');
+    document.querySelector('#outside').focus();
+    respond(held[0], ['1']); await tick();
+    check(!open(), 'late response cannot reopen menu after blur');
+
+    held = [];
+    await load(); await type(' [['); key('Escape');
+    respond(held[0], ['1']); await tick();
+    check(!open(), 'Escape cancels a pending suggestion request');
+
+    hold = false; fail = true;
+    await load(); await type(' [[');
+    check(!open() && editable.textContent === 'Text [[', 'callback failure leaves content unchanged');
+    fail = false; availableIds = [2];
+    await type('2');
+    check(open() && options() === '2', 'suggestions recover after callback failure');
+    check(!$('#editor').summernote('code').includes('note-text-autocomplete'), 'runtime updates do not enter saved HTML');
+    window.testResult = {passed: true, results};
+  } catch (error) {
+    results.push('FAIL ' + error.stack);
+    window.testResult = {passed: false, results};
+  }
+  document.querySelector('#results').textContent = results.join('\n');
+})();
+</script>

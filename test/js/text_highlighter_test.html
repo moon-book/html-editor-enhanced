@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Text highlighter tests</title>
+<link rel="stylesheet" href="../../lib/assets/summernote-lite.min.css">
+<script src="../../lib/assets/jquery.min.js"></script>
+<script src="../../lib/assets/summernote-lite.min.js"></script>
+<script src="../../lib/assets/text_highlighter.js"></script>
+<div id="editor"></div>
+<pre id="results"></pre>
+<script>
+(async function () {
+  const results = [];
+  function check(condition, name) {
+    if (!condition) throw new Error(name);
+    results.push('PASS ' + name);
+  }
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  try {
+    check(!!CSS.highlights && !!window.Highlight, 'CSS Highlight API available');
+    $('#editor').summernote();
+    const editable = document.querySelector('.note-editable');
+    const initial = '<p>Độ cao [[1]] và [[2]]; [[<b>1</b>]].</p>';
+    $('#editor').summernote('code', initial);
+    HtmlEditorTextHighlighter.attach(editable, [
+      {pattern: '\\[\\[\\d+\\]\\]', isRegex: true, caseSensitive: true, backgroundColor: 'lightblue'},
+      {pattern: '[[1]]', caseSensitive: true, backgroundColor: 'white', textColor: 'yellow'},
+      {pattern: '[[2]]', caseSensitive: true, backgroundColor: 'white', textColor: 'red'},
+      {pattern: '(?:)', isRegex: true, caseSensitive: true, backgroundColor: 'green'},
+      {pattern: '[', isRegex: true, caseSensitive: true, backgroundColor: 'green'},
+      {pattern: 'HELLO', caseSensitive: false, backgroundColor: 'pink'},
+    ]);
+    const ranges = index => Array.from(CSS.highlights.get('html-editor-pattern-' + index));
+    check(ranges(0).length === 3 && ranges(1).length === 2 && ranges(2).length === 1,
+      'initial content, literal rules, regex and inline formatting');
+    check(ranges(0).every(range => /^\[\[\d+\]\]$/.test(range.toString())), 'exact range boundaries');
+    check(CSS.highlights.get('html-editor-pattern-2').priority > CSS.highlights.get('html-editor-pattern-0').priority,
+      'later rule wins overlaps');
+    check(ranges(3).length === 0 && !CSS.highlights.has('html-editor-pattern-4'), 'zero-width and invalid regex safe');
+    check($('#editor').summernote('code') === initial, 'HTML unchanged');
+    const styles = Array.from(document.querySelectorAll('style')).flatMap(style => Array.from(style.sheet.cssRules));
+    const tokenStyle = styles.find(rule => rule.selectorText === '::highlight(html-editor-pattern-2)').style;
+    check(tokenStyle.backgroundColor === 'white' && tokenStyle.color === 'red', 'configured text color and white background');
+
+    // Native editing, including selected text and undo, remains owned by browser/Summernote.
+    editable.focus();
+    const text = editable.firstChild.firstChild;
+    const selection = getSelection();
+    selection.setBaseAndExtent(text, 10, text, 3);
+    const anchor = selection.anchorNode, focus = selection.focusNode;
+    text.appendData(' hello');
+    await tick();
+    check(selection.anchorNode === anchor && selection.focusNode === focus &&
+      selection.anchorOffset === 10 && selection.focusOffset === 3, 'backward selection preserved');
+    check(ranges(5).length === 1, 'case insensitive literal');
+
+    $('#editor').summernote('code', '<p>[[1</p>');
+    await tick();
+    const node = editable.querySelector('p').firstChild;
+    selection.collapse(node, node.length);
+    document.execCommand('insertText', false, ']]');
+    await tick();
+    check(ranges(1).length === 1 && selection.anchorNode === node && selection.anchorOffset === 5,
+      'typing completes token and preserves caret');
+    document.execCommand('insertText', false, 'x');
+    await tick();
+    check(ranges(1)[0].toString() === '[[1]]' && editable.textContent === '[[1]]x', 'typing after token');
+    $('#editor').summernote('undo');
+    await tick();
+    check(ranges(1).length === 0, 'Summernote undo refreshes highlights');
+    $('#editor').summernote('redo');
+    await tick();
+    check(ranges(1).length === 1, 'Summernote redo refreshes highlights');
+
+    $('#editor').summernote('code', '<p>[[1]]</p>');
+    await tick();
+    editable.dispatchEvent(new CompositionEvent('compositionstart'));
+    editable.firstChild.firstChild.data = '[[2]]';
+    await tick();
+    check(ranges(2).length === 0, 'IME composition is not interrupted');
+    editable.dispatchEvent(new CompositionEvent('compositionend'));
+    await tick();
+    check(ranges(1).length === 0 && ranges(2).length === 1, 'IME composition end refreshes');
+
+    $('#editor').summernote('code', '<p>[[1</p><p>]]</p><p>[[<br>2]]</p>' +
+      '<p><span contenteditable="false">[[1]]</span><span hidden>[[2]]</span></p>');
+    await tick();
+    check(ranges(0).length === 0, 'no matches across block/break boundaries or protected content');
+
+    $('#editor').summernote('code', '<p>Paste here: </p>');
+    await tick();
+    editable.focus();
+    selection.collapse(editable.firstChild.firstChild, 12);
+    document.execCommand('insertHTML', false, '<b>[[1]]</b> [[2]]');
+    await tick();
+    check(ranges(1).length === 1 && ranges(2).length === 1, 'HTML paste insertion highlights');
+    check(!editable.querySelector('[data-highlight]') && !editable.innerHTML.includes('background-color'),
+      'no highlight markup in exported content');
+    window.testResult = {passed: true, results};
+  } catch (error) {
+    results.push('FAIL ' + error.stack);
+    window.testResult = {passed: false, results};
+  }
+  document.querySelector('#results').textContent = results.join('\n');
+})();
+</script>

@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Text autocomplete tests</title>
+<link rel="stylesheet" href="../../lib/assets/summernote-0.9.0/summernote-lite.min.css">
+<script src="../../lib/assets/jquery.min.js"></script>
+<script src="../../lib/assets/summernote-0.9.0/summernote-lite.min.js"></script>
+<script src="../../lib/assets/text_autocomplete.js"></script>
+<div id="editor"></div>
+<button id="outside">Outside</button>
+<pre id="results"></pre>
+<script>
+(async function () {
+  const results = [];
+  const tick = () => new Promise(resolve => setTimeout(resolve, 10));
+  function check(value, label) {
+    if (!value) throw new Error(label);
+    results.push('PASS ' + label);
+  }
+  try {
+    $('#editor').summernote();
+    const editable = document.querySelector('.note-editable');
+    HtmlEditorTextAutocomplete.attach(editable, document.querySelector('#editor'), {
+      ids: ['1', '2', '20528092', '20528093', '2'], prefix: '[[', suffix: ']]', maxSuggestions: 20
+    });
+    const menu = document.querySelector('.note-text-autocomplete');
+    const open = () => menu.style.display !== 'none';
+    const options = () => Array.from(menu.children).map(item => item.textContent);
+    function key(value) {
+      editable.dispatchEvent(new KeyboardEvent('keydown', {key: value, bubbles: true, cancelable: true}));
+    }
+    async function load(html, end = true) {
+      $('#editor').summernote('code', html);
+      editable.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editable.lastChild);
+      range.collapse(!end);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      await tick();
+    }
+    async function type(text) {
+      document.execCommand('insertText', false, text);
+      await tick();
+    }
+    await load('<p>Before</p>');
+    await type(' [');
+    check(!open(), 'one bracket does not trigger');
+    await type('[');
+    check(open() && options().join() === '1,2,20528092,20528093', 'external IDs shown in order, duplicates removed');
+    check(!editable.querySelector('.note-text-autocomplete'), 'popup stays outside saved content');
+    key('ArrowDown'); key('Enter'); await tick();
+    check(editable.textContent === 'Before [[2]]' && !open(), 'keyboard choice inserts ID and closing delimiter');
+    const chosen = getSelection();
+    check(chosen.isCollapsed && chosen.anchorOffset === chosen.anchorNode.length, 'caret follows completed token');
+    await type(' next');
+    check(editable.textContent === 'Before [[2]] next', 'typing continues after token');
+
+    await load('<p>[[</p>');
+    // Browsers may keep an element boundary selection after loading; typing
+    // places the native caret into a text node, as it does for a real user.
+    const text = editable.firstChild.firstChild;
+    getSelection().collapse(text, text.length);
+    document.dispatchEvent(new Event('selectionchange'));
+    await tick();
+    key('ArrowUp'); key('Tab'); await tick();
+    check(editable.textContent === '[[20528093]]', 'Up wraps and Tab completes');
+    $('#editor').summernote('undo'); await tick();
+    check(editable.textContent === '[[', 'single undo restores incomplete token');
+    $('#editor').summernote('redo'); await tick();
+    check(editable.textContent === '[[20528093]]', 'redo restores completion');
+
+    await load('<p>Start</p>'); await type(' [[205');
+    check(open() && options().join() === '20528092,20528093', 'typed ID prefix filters suggestions');
+    menu.children[1].dispatchEvent(new PointerEvent('pointerdown', {button: 0, bubbles: true, cancelable: true}));
+    await tick();
+    check(editable.textContent === 'Start [[20528093]]' && document.activeElement === editable,
+      'pointer choice preserves focus');
+
+    await load('<p>Start</p>'); await type(' [[99');
+    check(!open(), 'no matches hides popup');
+    await load('<p>Start</p>'); await type(' [[2');
+    key('Escape'); await tick();
+    document.dispatchEvent(new Event('selectionchange')); await tick();
+    check(!open() && editable.textContent === 'Start [[2', 'Escape dismisses without changing text or immediately reopening');
+    await type('0');
+    check(open() && options().length === 2, 'typing after Escape resumes filtering');
+    getSelection().selectAllChildren(editable); await tick();
+    check(!open(), 'non-collapsed selection hides popup');
+
+    await load('<p>Start</p>'); await type(' [[');
+    editable.dispatchEvent(new CompositionEvent('compositionstart')); await tick();
+    check(!open(), 'IME hides suggestions during composition');
+    editable.dispatchEvent(new CompositionEvent('compositionend')); await tick();
+    check(open(), 'composition end restores suggestions');
+    document.querySelector('#outside').focus(); await tick();
+    check(!open(), 'blur dismisses popup');
+
+    await load('<p>[</p><p>[</p>');
+    getSelection().collapse(editable.lastChild.firstChild, 1);
+    document.dispatchEvent(new Event('selectionchange')); await tick();
+    check(!open(), 'trigger cannot cross paragraphs');
+    await load('<p>[<br>[</p>');
+    getSelection().collapse(editable.lastChild.lastChild, 1);
+    document.dispatchEvent(new Event('selectionchange')); await tick();
+    check(!open(), 'trigger cannot cross line breaks');
+
+    await load('<p>[[2]]</p>');
+    getSelection().collapse(editable.firstChild.firstChild, 3);
+    document.dispatchEvent(new Event('selectionchange')); await tick();
+    key('Enter'); await tick();
+    check(editable.textContent === '[[2]]', 'existing closing delimiter not duplicated');
+
+    await load('<p>[[<b>2</b></p>');
+    getSelection().collapse(editable.querySelector('b').firstChild, 1);
+    document.dispatchEvent(new Event('selectionchange')); await tick();
+    check(open(), 'trigger and query can span inline formatting');
+    key('Enter'); await tick();
+    check(editable.textContent === '[[2]]', 'completion across inline formatting preserves text');
+    await load('<p>[[<b>2</b><i>]]</i></p>');
+    getSelection().collapse(editable.querySelector('b').firstChild, 1);
+    document.dispatchEvent(new Event('selectionchange')); await tick();
+    key('Enter'); await tick();
+    check(editable.textContent === '[[2]]', 'existing suffix across inline formatting not duplicated');
+    check(!$('#editor').summernote('code').includes('note-text-autocomplete'), 'export contains no popup markup');
+    window.testResult = {passed: true, results};
+  } catch (error) {
+    results.push('FAIL ' + error.stack);
+    window.testResult = {passed: false, results};
+  }
+  document.querySelector('#results').textContent = results.join('\n');
+})();
+</script>

@@ -54,6 +54,8 @@ flutter:
     - packages/html_editor_enhanced/assets/jquery.min.js
     - packages/html_editor_enhanced/assets/paste_cleaner.js
     - packages/html_editor_enhanced/assets/image_ocr.js
+    - packages/html_editor_enhanced/assets/text_highlighter.js
+    - packages/html_editor_enhanced/assets/text_autocomplete.js
     - packages/html_editor_enhanced/assets/font/summernote.eot
     - packages/html_editor_enhanced/assets/font/summernote.ttf
     - packages/html_editor_enhanced/assets/plugins/summernote-at-mention/summernote-at-mention.js
