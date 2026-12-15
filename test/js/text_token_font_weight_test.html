@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Token font weight tests</title>
+<link rel="stylesheet" href="../../lib/assets/summernote-0.9.0/summernote-lite.min.css">
+<script src="../../lib/assets/jquery.min.js"></script>
+<script src="../../lib/assets/summernote-0.9.0/summernote-lite.min.js"></script>
+<script src="../../lib/assets/text_highlighter.js"></script>
+<script src="../../lib/assets/text_autocomplete.js"></script>
+<div id="editor"></div><pre id="results"></pre>
+<script>
+(async function () {
+  const results = [];
+  const tick = () => new Promise(resolve => setTimeout(resolve, 20));
+  function check(value, label) { if (!value) throw new Error(label); results.push('PASS ' + label); }
+  try {
+    $('#editor').summernote();
+    const editable = document.querySelector('.note-editable');
+    const config = {prefix: '[[', suffix: ']]', fontWeight: 700};
+    HtmlEditorTextHighlighter.attach(editable, [], config, document.querySelector('#editor'));
+    HtmlEditorTextAutocomplete.attach(editable, document.querySelector('#editor'), {
+      ids: ['1', '2'], prefix: '[[', suffix: ']]', maxSuggestions: 20
+    });
+    const spans = () => Array.from(editable.querySelectorAll('[data-note-token-weight]'));
+    const weights = () => spans().map(span => getComputedStyle(span).fontWeight);
+    const selection = getSelection();
+    function offset(node, position) {
+      const range = document.createRange(); range.selectNodeContents(editable); range.setEnd(node, position);
+      return range.toString().length;
+    }
+    async function load(html) { $('#editor').summernote('code', html); await tick(); }
+    await load('<p>[[1]] [[9]] [[<b>12</b>]] [[x]]</p>');
+    check(spans().map(span => span.textContent).join() === '1,9,12' && weights().every(w => w === '700'),
+      'weight 700 applies only to numeric IDs, including unknown IDs and formatted tokens');
+    check(editable.textContent === '[[1]] [[9]] [[12]] [[x]]', 'delimiters and content stay unchanged');
+    check($('#editor').summernote('code').includes('font-weight: 700'), 'real font weight retained in exported HTML');
+    const firstSpan = spans()[0];
+    editable.lastChild.appendChild(document.createTextNode(' tail'));
+    await tick();
+    check(spans()[0] === firstSpan && spans().length === 3, 'formatting is idempotent, no nested wrapper growth');
+
+    config.fontWeight = 400;
+    editable.lastChild.appendChild(document.createTextNode(' ')); await tick();
+    check(weights().every(w => w === '400'), 'custom normal weight overrides bold parents');
+    config.fontWeight = 900;
+    editable.lastChild.appendChild(document.createTextNode(' ')); await tick();
+    check(weights().every(w => w === '900'), 'custom weight 900 applied');
+    config.fontWeight = 700;
+
+    $('#editor').summernote('code', '<p>A [[1]] B [[2]] C</p>');
+    editable.focus();
+    const original = editable.firstChild.firstChild;
+    selection.setBaseAndExtent(original, 13, original, 2);
+    await tick();
+    check(selection.toString() === '[[1]] B [[2' &&
+      offset(selection.anchorNode, selection.anchorOffset) === 13 &&
+      offset(selection.focusNode, selection.focusOffset) === 2,
+      'backward selection preserved across splitting and wrapping');
+
+    await load('<p>Text [[1</p>');
+    editable.focus();
+    selection.collapse(editable.firstChild.firstChild, 8);
+    document.execCommand('insertText', false, ']]'); await tick();
+    check(spans().length === 1 && offset(selection.anchorNode, selection.anchorOffset) === 10,
+      'typing closing delimiter formats ID and preserves caret');
+    document.execCommand('insertText', false, ' next'); await tick();
+    check(editable.textContent === 'Text [[1]] next' && spans()[0].textContent === '1', 'font weight does not leak into following text');
+    const inner = spans()[0].firstChild;
+    selection.collapse(inner, 1); inner.data = '';
+    await tick();
+    check(spans().length === 0 && editable.contains(selection.anchorNode), 'deleting ID removes stale wrapper and preserves valid caret');
+
+    await load('<p>Text</p>'); editable.focus();
+    selection.collapse(editable.firstChild.firstChild, 4);
+    document.execCommand('insertHTML', false, ' [[1]] [[2]]'); await tick();
+    check(spans().length === 2 && weights().every(w => w === '700'), 'pasted tokens receive font weight');
+
+    await load('<p>[[1</p>'); editable.focus();
+    selection.collapse(editable.firstChild.firstChild, 3);
+    editable.dispatchEvent(new CompositionEvent('compositionstart'));
+    document.execCommand('insertText', false, ']]'); await tick();
+    check(!spans().length, 'IME composition is left untouched');
+    editable.dispatchEvent(new CompositionEvent('compositionend')); await tick();
+    check(spans().length === 1, 'weight applied after composition ends');
+
+    await load('<p>Text</p>'); editable.focus();
+    selection.collapse(editable.firstChild.firstChild, 4);
+    document.execCommand('insertText', false, ' [['); await tick();
+    editable.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true}));
+    editable.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await tick();
+    check(editable.textContent === 'Text [[2]]' && spans()[0].textContent === '2' &&
+      offset(selection.anchorNode, selection.anchorOffset) === 10, 'autocomplete weight and caret after suffix');
+    $('#editor').summernote('undo'); await tick();
+    check(editable.textContent === 'Text [[' && spans().length === 0, 'undo restores incomplete token');
+    $('#editor').summernote('redo'); await tick();
+    check(editable.textContent === 'Text [[2]]' && spans()[0].textContent === '2', 'redo restores complete styled token');
+    await load('<p>[[1</p><p>]]</p><p>[[<br>2]]</p><p><span contenteditable="false">[[3]]</span></p>');
+    check(spans().length === 0, 'no styling across line boundaries or in protected widgets');
+    window.testResult = {passed: true, results};
+  } catch (error) {
+    results.push('FAIL ' + error.stack); window.testResult = {passed: false, results};
+  }
+  document.querySelector('#results').textContent = results.join('\n');
+})();
+</script>

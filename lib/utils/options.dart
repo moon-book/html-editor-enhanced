@@ -5,6 +5,69 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
 
+/// A literal text or JavaScript regular expression to highlight on web.
+///
+/// Regex patterns use JavaScript syntax with Unicode matching. Invalid regexes
+/// are skipped with a console warning; empty matches are ignored.
+class TextHighlightRule {
+  const TextHighlightRule({
+    required this.pattern,
+    required this.textColor,
+    this.backgroundColor = Colors.white,
+    this.isRegex = false,
+    this.caseSensitive = true,
+  });
+
+  final String pattern;
+
+  /// Foreground color of matching text.
+  final Color textColor;
+
+  /// Background of matching text. Defaults to white.
+  final Color backgroundColor;
+  final bool isRegex;
+  final bool caseSensitive;
+}
+
+/// Web ID completion and colors, supplied by the screen using the editor.
+/// Colors are configured at initialization. Tokens are highlighted even when
+/// their IDs are not in the suggestion list. Colors override textHighlightRules.
+class TextAutocompleteOptions {
+  const TextAutocompleteOptions({
+    this.colors = const {},
+    this.ids,
+    this.onAvailableIds,
+    this.prefix = '[[',
+    this.suffix = ']]',
+    this.backgroundColor = Colors.white,
+    this.maxSuggestions = 20,
+    this.fontWeight = FontWeight.w700,
+  })  : assert(prefix != ''),
+        assert(suffix != ''),
+        assert(maxSuggestions > 0);
+
+  /// Text color for each ID. Token background defaults to white.
+  final Map<int, Color> colors;
+
+  /// Called whenever ID suggestions are opened or filtered. Return the current
+  /// list; adding/removing IDs requires no editor rebuild. Takes priority over
+  /// [ids]. Changes appear on the next opening or filtering of suggestions.
+  final List<int> Function()? onAvailableIds;
+
+  /// Initial suggestions in display order, used without [onAvailableIds].
+  /// Null uses [colors]' keys.
+  /// An empty list disables suggestions while retaining ID colors.
+  final List<int>? ids;
+  final String prefix;
+  final String suffix;
+  final Color backgroundColor;
+  final int maxSuggestions;
+
+  /// Font weight of the numeric ID inside a complete token (not its delimiters).
+  /// Applied on load, typing and paste using spans retained in exported HTML.
+  final FontWeight fontWeight;
+}
+
 /// Options that modify the editor and its behavior
 class HtmlEditorOptions {
   const HtmlEditorOptions({
@@ -24,6 +87,8 @@ class HtmlEditorOptions {
     this.hint,
     this.imageOcrOptions = const ImageOcrOptions(),
     this.initialText,
+    this.textHighlightRules = const [],
+    this.textAutocomplete,
     this.inputType = HtmlInputType.text,
     this.mobileContextMenu,
     this.mobileLongPressDuration,
@@ -148,6 +213,16 @@ class HtmlEditorOptions {
 
   /// The initial text that is be supplied to the Html editor.
   final String? initialText;
+
+  /// Automatic visual highlights in the web rich text editor. Configured at
+  /// initialization; ignored on mobile and in code view. Later rules take
+  /// precedence when matches overlap. Does not change HTML, selection or undo.
+  /// Requires browser support for the CSS Custom Highlight API.
+  final List<TextHighlightRule> textHighlightRules;
+
+  /// Web ID suggestions and per-ID token colors. Null disables completion.
+  /// Type the prefix, filter by ID, then select with mouse, Enter or Tab.
+  final TextAutocompleteOptions? textAutocomplete;
 
   /// Changes the display of the virtual keyboard on mobile devices.
   ///
