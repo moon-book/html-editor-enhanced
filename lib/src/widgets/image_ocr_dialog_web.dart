@@ -39,7 +39,9 @@ class ImageOcrDialogWeb extends StatefulWidget {
   /// frame and title, e.g. to show it in a window of your own.
   final ValueChanged<ImageOcrDialogResult?>? onClose;
 
-  /// `src` of the image to convert (URL or base64 `data:` URL).
+  /// `src` of the image to convert (URL or base64 `data:` URL). Empty when
+  /// opened without an image: the user picks or pastes one, and
+  /// [ImageOcrApplyMode.replaceImage] is not offered.
   final String imageSrc;
 
   /// File name shown next to "Đổi ảnh"; empty uses the default name.
@@ -74,12 +76,18 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
 
   ImageOcrOptions get _texts => widget.options;
 
+  /// Whether the dialog was opened from an image of the editor.
+  bool get _hasOriginalImage => widget.imageSrc.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
     _viewer = OcrImageViewerWeb(widget.imageSrc);
-    _fileName = _nameOrDefault(widget.fileName);
-    _applyMode = widget.options.defaultApplyMode;
+    _fileName = _hasOriginalImage ? _nameOrDefault(widget.fileName) : '';
+    final defaultMode = widget.options.defaultApplyMode;
+    _applyMode = !_hasOriginalImage && defaultMode == ImageOcrApplyMode.replaceImage
+        ? ImageOcrApplyMode.insertAtCursor
+        : defaultMode;
     _pasteSubscription = html.document.onPaste.listen(_onPaste);
   }
 
@@ -474,7 +482,7 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
           Wrap(
             spacing: 20,
             children: [
-              option(ImageOcrApplyMode.replaceImage, _texts.replaceImageText),
+              if (_hasOriginalImage) option(ImageOcrApplyMode.replaceImage, _texts.replaceImageText),
               option(ImageOcrApplyMode.insertAtCursor, _texts.insertAtCursorText),
               option(ImageOcrApplyMode.replaceAll, _texts.replaceAllText),
             ],
@@ -496,7 +504,7 @@ class _ImageOcrDialogWebState extends State<ImageOcrDialogWeb> {
         children: [
           _SecondaryButton(label: _texts.cancelText, onPressed: _close),
           const SizedBox(width: 10),
-          _SecondaryButton(label: recognizeLabel, onPressed: recognizing ? null : _recognize),
+          _SecondaryButton(label: recognizeLabel, onPressed: recognizing || _viewer.source.isEmpty ? null : _recognize),
           const SizedBox(width: 10),
           FilledButton(
             onPressed: _status == _OcrStatus.done ? _confirm : null,
