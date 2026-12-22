@@ -52,12 +52,14 @@ class OcrImageViewerWeb {
   late final html.DivElement _box;
   late final html.ResizeObserver _resizeObserver;
 
-  /// `src` currently shown.
+  /// `src` currently shown; empty when there is no image yet.
   String get source => _image.src ?? '';
 
   /// Shows another image; it is fitted to the box once loaded.
   void setSource(String src) {
     _userZoomed = false;
+    // An empty src would show a broken image and may read back as the page URL.
+    if (src.isEmpty) return;
     _image.src = src;
   }
 
